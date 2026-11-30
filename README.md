@@ -1,3 +1,5 @@
+#**Kelompok 8 - Bismillah**
+
 # N-Queen Algorithm Tester & Visualizer
 
 A local browser app for testing N-Queens solvers written in C++. A solver is a plain function: it gets the problem as arguments and returns every solution, like any N-Queens exercise. Solvers are compiled to WebAssembly and run in a Web Worker. The app times the function over several runs and measures its memory, checks everything it returned, and lets you browse the returned solutions and the board where something went wrong. Four example solvers come with it, one for each problem case, and you write your own.
