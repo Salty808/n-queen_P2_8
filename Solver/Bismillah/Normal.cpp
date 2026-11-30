@@ -1,66 +1,74 @@
 #include "nqueens.h"
 #include <vector>
-#include <utility>
 
-namespace {
-int N;
-unsigned FULL;
-int path[16];
-bool mirror;                                  
-std::vector<std::vector<int>>* out;
+struct Solver {
+    int n, n1, n2;
+    unsigned full;
+    int path[12];
+    std::vector<std::vector<int>>* out;
 
-inline void emit() {
-    out->emplace_back(path, path + N);
-    if (mirror) {
-        std::vector<int> m(N);
-        for (int i = 0; i < N; i++) m[i] = N - 1 - path[i];
-        out->push_back(std::move(m));
-    }
-}
-
-void dfs(int r, unsigned cols, unsigned d1, unsigned d2) {
-    unsigned avail = FULL & ~(cols | d1 | d2);
-    if (r == N - 1) {                         
-        if (avail) {
-            path[r] = __builtin_ctz(avail);
-            emit();
+    template <bool Mirror>
+    inline void emit() const {
+        out->emplace_back(path, path + n);
+        if constexpr (Mirror) {
+            int rev[12];
+            for (int i = 0; i < n; ++i) rev[i] = n1 - path[i];
+            out->emplace_back(rev, rev + n);
         }
-        return;
     }
-    while (avail) {
-        unsigned bit = avail & -avail;
-        avail ^= bit;
-        path[r] = __builtin_ctz(bit);
-        dfs(r + 1, cols | bit, ((d1 | bit) << 1) & FULL, (d2 | bit) >> 1);
-    }
-}
 
-const int KNOWN[13] = {0, 1, 0, 0, 2, 10, 4, 40, 92, 352, 724, 2680, 14200};  
-}
+    template <bool Mirror>
+    void dfs(int r, unsigned cols, unsigned d1, unsigned d2, unsigned avail) {
+        if (r == n2) {
+            while (avail) {
+                unsigned bit = avail & -avail;
+                avail &= avail - 1;
+                unsigned last = full & ~(cols | bit | ((d1 | bit) << 1) | ((d2 | bit) >> 1));
+                if (last) {
+                    path[n2] = __builtin_ctz(bit);
+                    path[n1] = __builtin_ctz(last);
+                    emit<Mirror>();
+                }
+            }
+            return;
+        }
+        while (avail) {
+            unsigned bit = avail & -avail;
+            avail &= avail - 1;
+            unsigned nc = cols | bit;
+            unsigned nd1 = (d1 | bit) << 1;
+            unsigned nd2 = (d2 | bit) >> 1;
+            unsigned na = full & ~(nc | nd1 | nd2);
+            if (na) {
+                path[r] = __builtin_ctz(bit);
+                dfs<Mirror>(r + 1, nc, nd1, nd2, na);
+            }
+        }
+    }
+};
 
 std::vector<std::vector<int>> solveNQueens(int n) {
+    if (n == 1) return {{0}};
+    if (n < 4 || n > 12) return {};
+
+    constexpr int KNOWN[13] = {0, 1, 0, 0, 2, 10, 4, 40, 92, 352, 724, 2680, 14200};
     std::vector<std::vector<int>> res;
-    if (n < 1 || n > 16) return res;
-    if (n == 1) { res.push_back(std::vector<int>(1, 0)); return res; }
-    if (n <= 3) return res;
+    res.reserve(KNOWN[n]);
 
-    N = n;
-    FULL = (1u << n) - 1;
-    out = &res;
-    if (n <= 12) res.reserve(KNOWN[n]);       
+    Solver s{n, n - 1, n - 2, (1u << n) - 1, {}, &res};
+    int half = n >> 1;
 
-    int half = n / 2;                       
-    mirror = true;
-    for (int c = 0; c < half; c++) {
+    for (int c = 0; c < half; ++c) {
         unsigned bit = 1u << c;
-        path[0] = c;
-        dfs(1, bit, (bit << 1) & FULL, bit >> 1);
+        s.path[0] = c;
+        unsigned na = s.full & ~(bit | (bit << 1) | (bit >> 1));
+        if (na) s.dfs<true>(1, bit, bit << 1, bit >> 1, na);
     }
-    if (n & 1) {                              
-        mirror = false;
+    if (n & 1) {
         unsigned bit = 1u << half;
-        path[0] = half;
-        dfs(1, bit, (bit << 1) & FULL, bit >> 1);
+        s.path[0] = half;
+        unsigned na = s.full & ~(bit | (bit << 1) | (bit >> 1));
+        if (na) s.dfs<false>(1, bit, bit << 1, bit >> 1, na);
     }
     return res;
 }
